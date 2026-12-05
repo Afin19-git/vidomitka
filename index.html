@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Водомітка</title>
+<meta name="description" content="Дата й час зйомки на фото — прямо в браузері. Фото нікуди не надсилаються.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 4C22 18 14 28 14 40a18 18 0 0 0 36 0C50 28 42 18 32 4z' fill='%232f7fd0'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&family=Unbounded:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e9f1f5; --grid:rgba(47,127,208,.10); --ink:#14232d; --muted:#5a6f7c;
+  --card:rgba(255,255,255,.86); --card-line:#c9d8e2;
+  --accent:#2f7fd0; --accent-ink:#fff;
+  --sewer:#d2672f; --sewer-dark:#8f3f17; --sewer-hi:#f19a62;
+  --water:#2f7fd0; --water-dark:#1b4f86; --water-hi:#7fb8ee;
+  --flange:#5b6b75;
+  --ceramic:#fbfdff; --ceramic-line:#8fa6b6; --ceramic-shade:#dfe9f0;
+  --bowl-water:#7ccbf2; --bowl-water-deep:#3b9fd6;
+  --packet:#ffffff; --warn:#b4560f;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e171d; --grid:rgba(127,184,238,.07); --ink:#e4eef4; --muted:#93a8b5;
+    --card:rgba(20,33,41,.88); --card-line:#2a3d49;
+    --accent:#4c9be6;
+    --flange:#93a3ad;
+    --ceramic:#eef4f8; --ceramic-line:#6f8797; --ceramic-shade:#c9d7e1;
+    --warn:#f0a05e;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e171d; --grid:rgba(127,184,238,.07); --ink:#e4eef4; --muted:#93a8b5;
+  --card:rgba(20,33,41,.88); --card-line:#2a3d49;
+  --accent:#4c9be6; --flange:#93a3ad;
+  --ceramic:#eef4f8; --ceramic-line:#6f8797; --ceramic-shade:#c9d7e1; --warn:#f0a05e;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{
+  background:var(--bg);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size:28px 28px;
+  color:var(--ink); font-family:Manrope,system-ui,sans-serif; font-size:16px;
+  min-height:100vh; overflow-x:hidden;
+}
+#pipes{position:absolute;left:0;top:0;pointer-events:none;z-index:0}
+.app{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column}
+header{padding:20px 24px 0;display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap;padding-right:300px}
+.brand h1{font-family:Unbounded,Manrope,sans-serif;font-weight:800;font-size:28px;margin:0;letter-spacing:.5px}
+.brand h1 span{color:var(--accent)}
+.brand p{margin:4px 0 0;color:var(--muted);font-size:14px}
+.tools{display:flex;gap:6px;align-items:center;margin-top:4px}
+.chip{border:1px solid var(--card-line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;font:600 13px Manrope,sans-serif;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 16px 30px;gap:14px}
+.stage{position:relative;display:flex;flex-direction:column;align-items:center}
+#toilet{width:min(270px,62vw);height:auto;cursor:pointer;overflow:visible;outline:none;transition:transform .25s}
+#toilet:focus-visible{filter:drop-shadow(0 0 0 3px var(--accent))}
+.drop-title{font-family:Unbounded,Manrope,sans-serif;font-weight:600;font-size:20px;margin:6px 0 2px;text-align:center}
+.drop-sub{color:var(--muted);margin:0 0 4px;text-align:center}
+body.dragover #toilet{transform:scale(1.05)}
+body.dragover #water{filter:brightness(1.15)}
+.panel{background:var(--card);border:1px solid var(--card-line);border-radius:16px;padding:14px 18px;backdrop-filter:blur(6px);width:min(440px,100%);display:flex;flex-direction:column;gap:10px}
+.btn{appearance:none;border:0;border-radius:12px;padding:12px 18px;background:var(--accent);color:var(--accent-ink);font:700 15px Manrope,sans-serif;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.ghost{background:transparent;color:var(--accent);border:1.5px solid var(--accent)}
+label.opt{display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer;line-height:1.35}
+label.opt input{width:18px;height:18px;margin:1px 0 0;accent-color:var(--accent);flex:none}
+.privacy{font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:flex-start}
+#report{display:none}
+#report.show{display:flex}
+#report h3{margin:0;font-size:15px}
+#report ul{margin:0;padding-left:18px;font-size:14px}
+#report li.w{color:var(--warn)}
+#report details{font-size:13px;color:var(--muted)}
+#report details div{max-height:140px;overflow:auto;word-break:break-all}
+footer{margin:0 auto 14px;padding:6px 14px;color:var(--muted);font-size:12px;text-align:center;background:var(--card);border-radius:10px;max-width:min(760px,calc(100% - 32px))}
+.drop-title,.drop-sub{text-shadow:0 0 6px var(--bg),0 0 6px var(--bg),0 0 12px var(--bg)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);opacity:0;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;transition:.25s;z-index:20;pointer-events:none}
+#toast.show{opacity:1;transform:translateX(-50%)}
+
+/* Dock (outlet, top-right) */
+#dock{position:absolute;top:16px;right:16px;z-index:5;width:260px;background:var(--card);border:1px solid var(--card-line);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;backdrop-filter:blur(6px);box-shadow:0 6px 24px rgba(0,0,0,.08)}
+.dock-row{display:flex;gap:12px;align-items:center}
+.dock-ico{width:42px;height:42px;flex:none}
+.dock-title{font:700 13px Manrope,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+#dockStatus{font-weight:600;font-size:14px;line-height:1.3}
+.bar{height:6px;border-radius:6px;background:var(--card-line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--water);transition:width .25s}
+#dock.bump{animation:bump .3s}
+#dock.ready{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent)}
+@keyframes bump{40%{transform:translateY(-3px) scale(1.02)}}
+#againBtn{padding:9px 12px;font-size:14px}
+.zippop{animation:zippop .6s cubic-bezier(.2,1.6,.4,1)}
+@keyframes zippop{0%{transform:translateY(16px) scale(.4)}100%{transform:none}}
+
+/* Toilet internals */
+.swirl{transform-origin:0 0;animation:spin 6s linear infinite}
+.flushing .swirl{animation-duration:.45s}
+#bowlWater{transform-box:fill-box;transform-origin:center;opacity:0;transform:scale(.1)}
+#handle{transform-box:view-box;transform-origin:72px 47px;transition:transform .2s}
+.flushing #handle{transform:rotate(-28deg)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.flying{position:fixed;left:0;top:0;width:64px;height:64px;object-fit:cover;border-radius:8px;border:3px solid #fff;box-shadow:0 4px 14px rgba(0,0,0,.25);z-index:4;pointer-events:none}
+
+@media (max-width:720px){
+  header{padding-right:24px;padding-top:var(--dock-h,110px)}
+  #dock{left:16px;right:16px;width:auto;padding:10px 12px}
+  .dock-ico{width:34px;height:34px}
+  #dockStatus{overflow-wrap:anywhere}
+}
+@media (prefers-reduced-motion: reduce){
+  .swirl{animation:none}
+}
+</style>
+</head>
+<body>
+<svg id="pipes" aria-hidden="true"></svg>
+
+<aside id="dock" aria-live="polite">
+  <div class="dock-row">
+    <svg class="dock-ico" viewBox="0 0 48 48" aria-hidden="true">
+      <rect x="6" y="14" width="36" height="28" rx="6" fill="var(--water)"/>
+      <rect x="6" y="14" width="36" height="9" rx="4" fill="var(--water-dark)"/>
+      <path d="M24 4v18m-7-6 7 7 7-7" stroke="var(--ink)" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <g id="zipIcon" opacity="0"><rect x="15" y="25" width="18" height="14" rx="2" fill="#fff"/><path d="M24 25v14" stroke="var(--water-dark)" stroke-width="2.5" stroke-dasharray="2 2"/></g>
+    </svg>
+    <div style="min-width:0;flex:1">
+      <div class="dock-title" data-i18n="outlet"></div>
+      <div id="dockStatus"></div>
+    </div>
+  </div>
+  <div class="bar"><i id="dockBar"></i></div>
+  <button id="againBtn" class="btn" hidden data-i18n="again"></button>
+</aside>
+
+<div class="app">
+  <header>
+    <div class="brand">
+      <h1>Водо<span>мітка</span></h1>
+      <p data-i18n="tagline"></p>
+    </div>
+    <div class="tools">
+      <button class="chip" data-lang="uk">UA</button>
+      <button class="chip" data-lang="en">EN</button>
+      <button class="chip" id="soundBtn" aria-pressed="true">🔊</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="stage">
+      <svg id="toilet" viewBox="0 0 300 384" role="button" tabindex="0" aria-labelledby="dropTitle">
+        <defs>
+          <radialGradient id="wg" cx="50%" cy="60%" r="60%">
+            <stop offset="0" stop-color="var(--bowl-water-deep)"/>
+            <stop offset="1" stop-color="var(--bowl-water)"/>
+          </radialGradient>
+          <linearGradient id="cg" x1="0" x2="1">
+            <stop offset="0" stop-color="var(--ceramic-shade)"/>
+            <stop offset=".35" stop-color="var(--ceramic)"/>
+            <stop offset="1" stop-color="var(--ceramic-shade)"/>
+          </linearGradient>
+          <clipPath id="waterClip"><ellipse cx="150" cy="184" rx="84" ry="30"/></clipPath>
+        </defs>
+        <ellipse cx="150" cy="362" rx="96" ry="9" fill="#000" opacity=".12"/>
+        <!-- drain stub -->
+        <rect id="drain" x="140" y="346" width="20" height="38" fill="var(--sewer)" stroke="var(--sewer-dark)" stroke-width="2"/>
+        <!-- foot -->
+        <path d="M112 292 L102 344 Q101 354 112 354 L188 354 Q199 354 198 344 L188 292 Z" fill="url(#cg)" stroke="var(--ceramic-line)" stroke-width="2.5"/>
+        <!-- bowl body -->
+        <path d="M28 182 C32 252 86 296 116 304 L184 304 C214 296 268 252 272 182 Z" fill="url(#cg)" stroke="var(--ceramic-line)" stroke-width="2.5"/>
+        <!-- tank -->
+        <rect x="122" y="116" width="56" height="30" fill="url(#cg)" stroke="var(--ceramic-line)" stroke-width="2.5"/>
+        <rect x="62" y="20" width="176" height="104" rx="16" fill="url(#cg)" stroke="var(--ceramic-line)" stroke-width="2.5"/>
+        <rect x="52" y="8" width="196" height="22" rx="10" fill="var(--ceramic)" stroke="var(--ceramic-line)" stroke-width="2.5"/>
+        <g id="handle">
+          <rect x="70" y="43" width="34" height="8" rx="4" fill="#b8c7d1" stroke="var(--ceramic-line)" stroke-width="1.5"/>
+          <circle cx="72" cy="47" r="7.5" fill="#d5e0e7" stroke="var(--ceramic-line)" stroke-width="1.5"/>
+        </g>
+        <!-- seat + rim -->
+        <ellipse cx="150" cy="180" rx="124" ry="50" fill="var(--ceramic)" stroke="var(--ceramic-line)" stroke-width="2.5"/>
+        <ellipse cx="150" cy="182" rx="104" ry="40" fill="var(--ceramic-shade)" stroke="var(--ceramic-line)" stroke-width="1.5"/>
+        <g id="bowlWater">
+        <ellipse id="water" cx="150" cy="184" rx="84" ry="30" fill="url(#wg)"/>
+        <g clip-path="url(#waterClip)">
+          <g transform="translate(150 184) scale(1 .36)">
+            <g class="swirl" fill="none" stroke="#fff" stroke-linecap="round" opacity=".55">
+              <path d="M0 -72 A72 72 0 0 1 72 0" stroke-width="7"/>
+              <path d="M0 72 A72 72 0 0 1 -72 0" stroke-width="7"/>
+              <path d="M44 0 A44 44 0 0 1 0 44" stroke-width="6"/>
+              <path d="M-44 0 A44 44 0 0 1 0 -44" stroke-width="6"/>
+              <path d="M0 -18 A18 18 0 0 1 18 0" stroke-width="5"/>
+            </g>
+          </g>
+        </g>
+        </g>
+      </svg>
+      <p class="drop-title" id="dropTitle" data-i18n="drop"></p>
+      <p class="drop-sub" data-i18n="dropSub"></p>
+    </div>
+
+    <div class="panel">
+      <button class="btn" id="pickBtn" data-i18n="pick"></button>
+      <input type="file" id="fileInput" accept="image/*,.jpg,.jpeg" multiple hidden>
+      <label class="opt"><input type="checkbox" id="optGps"><span data-i18n="optGps"></span></label>
+      <label class="opt"><input type="checkbox" id="optFallback" checked><span data-i18n="optFallback"></span></label>
+      <div class="privacy"><span aria-hidden="true">🔒</span><span data-i18n="privacy"></span></div>
+    </div>
+
+    <div class="panel" id="report" aria-live="polite"></div>
+  </main>
+
+  <footer data-i18n="footer"></footer>
+</div>
+<div id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/piexifjs@1.0.6/piexif.js"></script>
+<script>
+"use strict";
+/* ============ i18n ============ */
+const I18N = {
+  uk: {
+    tagline: "Дата й час зйомки на фото — одним змиванням",
+    drop: "Киньте фото в унітаз",
+    dropSub: "або натисніть на нього, щоб вибрати файли",
+    dropHover: "Відпускайте!",
+    pick: "Вибрати фото",
+    optGps: "Додати GPS-координати (якщо є у фото)",
+    optFallback: "Якщо у фото немає дати зйомки — брати дату файлу",
+    privacy: "Фото обробляються прямо у вашому браузері й нікуди не надсилаються.",
+    outlet: "Вихід",
+    dockIdle: "Сюди припливе архів",
+    dockProc: "Обробка: {n} з {total}",
+    dockZip: "Пакуємо архів…",
+    dockDone: "Готово! {file}",
+    again: "Завантажити архів ще раз",
+    againOne: "Завантажити фото ще раз",
+    busy: "Зачекайте — ще змиваємо попередні фото",
+    noImages: "Серед цих файлів немає фото",
+    repTitle: "Результат",
+    repOk: "Оброблено фото: {n}",
+    repFallback: "Без дати зйомки, взято дату файлу: {n}",
+    repNoDate: "Без дати зйомки, додано без змін: {n}",
+    repNoGps: "Без GPS-координат: {n}",
+    repFail: "Не вдалося відкрити (пропущено): {n}",
+    repGpsHint: "Android приховує координати у фото, які вибираються в браузері. Щоб додати GPS, відкрийте сайт на комп'ютері й скопіюйте фото з телефона кабелем або через Google Drive (як файли).",
+    repFiles: "Які саме файли",
+    footer: "Неофіційний інструмент для працівників водоканалу. Дата береться з EXIF-даних фото — так, як її записав телефон.",
+    zipName: "foto_z_datoyu"
+  },
+  en: {
+    tagline: "Capture date & time on your photos — in one flush",
+    drop: "Drop photos into the toilet",
+    dropSub: "or click it to choose files",
+    dropHover: "Let go!",
+    pick: "Choose photos",
+    optGps: "Add GPS coordinates (if the photo has them)",
+    optFallback: "If a photo has no capture date — use the file date",
+    privacy: "Photos are processed right in your browser and never uploaded.",
+    outlet: "Outlet",
+    dockIdle: "Your archive will float in here",
+    dockProc: "Processing: {n} of {total}",
+    dockZip: "Packing the archive…",
+    dockDone: "Done! {file}",
+    again: "Download the archive again",
+    againOne: "Download the photo again",
+    busy: "Hold on — still flushing the previous batch",
+    noImages: "No photos among these files",
+    repTitle: "Result",
+    repOk: "Photos processed: {n}",
+    repFallback: "No capture date, file date used: {n}",
+    repNoDate: "No capture date, added unchanged: {n}",
+    repNoGps: "No GPS coordinates: {n}",
+    repFail: "Could not open (skipped): {n}",
+    repGpsHint: "Android hides location in photos picked in a browser. To add GPS, open the site on a computer and copy the photos from the phone by cable or via Google Drive (as files).",
+    repFiles: "Which files",
+    footer: "Unofficial tool for water utility workers. The date comes from the photo's EXIF data, as recorded by the phone.",
+    zipName: "photos_with_date"
+  }
+};
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+};
+let lang = store.get("lang") || ((navigator.language||"").toLowerCase().startsWith("en") ? "en" : "uk");
+function t(key, vars){
+  let s = (I18N[lang] && I18N[lang][key]) || I18N.uk[key] || key;
+  if (vars) for (const k in vars) s = s.replace("{"+k+"}", vars[k]);
+  return s;
+}
+let dockState = { key:"dockIdle", vars:null };
+function setDock(key, vars){ dockState = {key, vars}; $("#dockStatus").textContent = t(key, vars); }
+let lastReport = null;
+function applyLang(){
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-i18n]").forEach(el => el.textContent = t(el.dataset.i18n));
+  document.querySelectorAll("[data-lang]").forEach(b => b.setAttribute("aria-pressed", b.dataset.lang === lang));
+  setDock(dockState.key, dockState.vars);
+  if (lastReport) renderReport(lastReport);
+}
+const $ = s => document.querySelector(s);
+
+/* ============ sound (tiny synthesized flush) ============ */
+let soundOn = store.get("sound") !== "off";
+let actx = null;
+function flushSound(){
+  if (!soundOn) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const dur = 1.6, sr = actx.sampleRate, buf = actx.createBuffer(1, sr*dur, sr), d = buf.getChannelData(0);
+    for (let i=0;i<d.length;i++) d[i] = (Math.random()*2-1);
+    const src = actx.createBufferSource(); src.buffer = buf;
+    const f = actx.createBiquadFilter(); f.type = "bandpass"; f.Q.value = 0.8;
+    const now = actx.currentTime;
+    f.frequency.setValueAtTime(1800, now); f.frequency.exponentialRampToValueAtTime(260, now+dur);
+    const g = actx.createGain();
+    g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.22, now+0.12);
+    g.gain.exponentialRampToValueAtTime(0.0001, now+dur);
+    src.connect(f).connect(g).connect(actx.destination); src.start();
+  } catch(e){}
+}
+
+/* ============ pipes (background maze) ============ */
+const NS = "http://www.w3.org/2000/svg";
+const pipesSvg = $("#pipes");
+let mainPath = null;
+function el(name, attrs, parent){
+  const e = document.createElementNS(NS, name);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function roundedPath(pts, r){
+  let d = `M${pts[0][0]} ${pts[0][1]}`;
+  for (let i=1;i<pts.length-1;i++){
+    const [x0,y0]=pts[i-1],[x1,y1]=pts[i],[x2,y2]=pts[i+1];
+    const l1=Math.hypot(x1-x0,y1-y0), l2=Math.hypot(x2-x1,y2-y1);
+    const rr=Math.min(r,l1/2,l2/2);
+    const ax=x1-(x1-x0)/l1*rr, ay=y1-(y1-y0)/l1*rr, bx=x1+(x2-x1)/l2*rr, by=y1+(y2-y1)/l2*rr;
+    d += ` L${ax} ${ay} Q${x1} ${y1} ${bx} ${by}`;
+  }
+  const last=pts[pts.length-1];
+  return d + ` L${last[0]} ${last[1]}`;
+}
+function drawPipe(g, d, kind, width){
+  const c = kind === "sewer" ? ["--sewer-dark","--sewer","--sewer-hi"] : ["--water-dark","--water","--water-hi"];
+  el("path",{d, fill:"none", stroke:`var(${c[0]})`, "stroke-width":width+4, "stroke-linecap":"butt","stroke-linejoin":"round"}, g);
+  el("path",{d, fill:"none", stroke:`var(${c[1]})`, "stroke-width":width, "stroke-linejoin":"round"}, g);
+  el("path",{d, fill:"none", stroke:`var(${c[2]})`, "stroke-width":Math.max(2,width*0.18), "stroke-linejoin":"round", opacity:.7, transform:"translate(-2 -2)"}, g);
+  const p = el("path",{d, fill:"none", stroke:"none"}, g);
+  // flanges
+  const L = p.getTotalLength(), step = 150;
+  for (let s = 60; s < L - 30; s += step){
+    const a = p.getPointAtLength(s), b = p.getPointAtLength(Math.min(L, s+1));
+    const ang = Math.atan2(b.y-a.y, b.x-a.x)*180/Math.PI;
+    const off = Math.abs(((ang % 90) + 90) % 90); if (off > 2 && off < 88) continue; // not on bends
+    el("rect",{x:-4, y:-(width/2+5), width:8, height:width+10, rx:2, fill:"var(--flange)", transform:`translate(${a.x} ${a.y}) rotate(${ang})`, opacity:.9}, g);
+  }
+  return p;
+}
+function valve(g, x, y, kind){
+  const col = kind==="sewer" ? "var(--sewer-dark)" : "var(--water-dark)";
+  const v = el("g",{transform:`translate(${x} ${y})`}, g);
+  el("rect",{x:-6,y:-22,width:12,height:14,fill:"var(--flange)"}, v);
+  el("circle",{cx:0,cy:-28,r:13,fill:"none",stroke:col,"stroke-width":4}, v);
+  el("path",{d:"M-13 -28H13M0 -41V-15",stroke:col,"stroke-width":3}, v);
+}
+function gauge(g, x, y){
+  const v = el("g",{transform:`translate(${x} ${y})`}, g);
+  el("rect",{x:-4,y:-18,width:8,height:12,fill:"var(--flange)"}, v);
+  el("circle",{cx:0,cy:-30,r:14,fill:"var(--ceramic)",stroke:"var(--flange)","stroke-width":3}, v);
+  el("path",{d:"M0 -30 L7 -37",stroke:"#c0392b","stroke-width":2.5,"stroke-linecap":"round"}, v);
+}
+function layoutPipes(){
+  // pipes live in page coordinates (they scroll together with the toilet)
+  pipesSvg.innerHTML = "";
+  pipesSvg.setAttribute("width", 0); pipesSvg.setAttribute("height", 0);
+  document.documentElement.style.setProperty("--dock-h", ($("#dock").offsetHeight + 28) + "px");
+  const W = document.documentElement.clientWidth;
+  const H = Math.max(window.innerHeight, document.documentElement.scrollHeight);
+  pipesSvg.setAttribute("width", W); pipesSvg.setAttribute("height", H);
+  pipesSvg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const deco = el("g",{opacity:.55}, pipesSvg);
+  const main = el("g",{opacity:.9}, pipesSvg);
+  const flow = el("g",{}, pipesSvg);
+  const pageRect = sel => { const r = $(sel).getBoundingClientRect(), x = window.scrollX, y = window.scrollY;
+    return { left:r.left+x, right:r.right+x, top:r.top+y, bottom:r.bottom+y, width:r.width, height:r.height }; };
+  const drain = pageRect("#drain");
+  const dock = pageRect("#dock");
+  const panel = pageRect("main .panel");
+  const sx = drain.left + drain.width/2, sy = drain.bottom - 12;
+  const pw = Math.max(12, Math.min(18, drain.width));
+  const m = 46, bottomY = H - m, ey = dock.bottom, ceilY = ey + 40;
+  // leave the toilet sideways, right under it, so the pipe doesn't run behind the text
+  const sideX = Math.max(m + 60, panel.left - 44);
+  let pts;
+  if (W < 720) {
+    const ex = dock.left + 30;
+    pts = [[sx,drain.top+6],[sx,sy],[m,sy],[m,ey+30],[ex,ey+30],[ex,ey]];
+  } else {
+    const leftX = Math.min(W*0.16, sideX - 120);
+    const midX = Math.max(W*0.62, panel.right + 60);
+    const rx = Math.min(W - m, dock.right - 40);
+    pts = [[sx,drain.top+6],[sx,sy],[sideX,sy],[sideX,bottomY],[m,bottomY],[m,H*0.52],[leftX,H*0.52],[leftX,H*0.25],[m,H*0.25],[m,ceilY],
+           [midX,ceilY],[midX,H*0.45],[rx,H*0.45],[rx,ey]];
+  }
+  // decorative water-supply pipes (the "maze")
+  const d1 = roundedPath([[W*0.30,H+20],[W*0.30,H*0.78],[W*0.06,H*0.78],[W*0.06,H*0.36],[-20,H*0.36]], 22);
+  drawPipe(deco, d1, "water", 12);
+  const d2 = roundedPath([[W+20,H*0.70],[W*0.80,H*0.70],[W*0.80,H*0.88],[W*0.52,H*0.88],[W*0.52,H+20]], 22);
+  drawPipe(deco, d2, "water", 12);
+  const d3 = roundedPath([[W*0.40,-20],[W*0.40,H*0.14],[W*0.54,H*0.14],[W*0.54,-20]], 22);
+  if (W >= 720) drawPipe(deco, d3, "water", 10);
+  gauge(deco, W*0.80, H*0.70 - 8);
+  valve(deco, W*0.18, H*0.78 - 8, "water");
+
+  const d = roundedPath(pts, 26);
+  mainPath = drawPipe(main, d, "sewer", pw);
+  if (W >= 720) valve(main, (m + pts[6][0]) / 2, H*0.52 - pw/2, "sewer");
+  // flowing water line (visible while working)
+  flowLine = el("path",{d, fill:"none", stroke:"var(--water-hi)", "stroke-width":3, "stroke-dasharray":"10 14", "stroke-linecap":"round", opacity:0}, flow);
+  packetLayer = el("g",{}, pipesSvg);
+}
+let flowLine = null, packetLayer = null, flowAnim = null;
+function setFlow(on){
+  if (!flowLine) return;
+  flowLine.setAttribute("opacity", on ? .9 : 0);
+  if (on && !flowAnim){
+    let off = 0, last = performance.now();
+    const tick = now => { off -= (now-last)*0.12; last = now; if (flowLine) flowLine.setAttribute("stroke-dashoffset", off); flowAnim = requestAnimationFrame(tick); };
+    flowAnim = requestAnimationFrame(tick);
+  } else if (!on && flowAnim){ cancelAnimationFrame(flowAnim); flowAnim = null; }
+}
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let inFlight = 0;
+function launchPacket(){
+  return new Promise(resolve => {
+    if (!mainPath || reduceMotion || inFlight > 40){ arrive(); return resolve(); }
+    inFlight++;
+    const g = el("g",{}, packetLayer);
+    el("rect",{x:-8,y:-6,width:16,height:12,rx:2,fill:"var(--packet)",stroke:"var(--water-dark)","stroke-width":1.5}, g);
+    el("path",{d:"M-5 3 L-1 -1 L2 2 L5 -2",fill:"none",stroke:"var(--water)","stroke-width":1.6}, g);
+    const start = performance.now();
+    const step = now => {
+      const path = mainPath; if (!path){ g.remove(); inFlight--; arrive(); return resolve(); }
+      if (!g.isConnected && packetLayer) packetLayer.appendChild(g); // pipes were re-laid out
+      const L = path.getTotalLength(), dur = Math.min(4200, Math.max(1800, L/0.75));
+      let k = (now-start)/dur; if (k > 1) k = 1;
+      const e = k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2;
+      const s = e*L, a = path.getPointAtLength(s), b = path.getPointAtLength(Math.min(L, s+2));
+      const ang = Math.atan2(b.y-a.y, b.x-a.x)*180/Math.PI;
+      g.setAttribute("transform", `translate(${a.x} ${a.y}) rotate(${ang})`);
+      if (k < 1) requestAnimationFrame(step);
+      else { g.remove(); inFlight--; arrive(); resolve(); }
+    };
+    requestAnimationFrame(step);
+  });
+}
+let arrived = 0, totalJob = 0;
+function arrive(){
+  arrived++;
+  const dock = $("#dock"); dock.classList.remove("bump"); void dock.offsetWidth; dock.classList.add("bump");
+  $("#dockBar").style.width = Math.min(100, arrived/Math.max(1,totalJob)*100) + "%";
+}
+
+/* ============ flush animation of dropped thumbnails ============ */
+function bowlCenter(){
+  const r = $("#water").getBoundingClientRect();
+  return [r.left + r.width/2, r.top + r.height/2];
+}
+function flushThumbs(files, dropX, dropY){
+  const toilet = $("#toilet");
+  // 1) bowl fills while photos fall in, 2) handle is pressed, it swirls and drains, bowl stays dry
+  setTimeout(() => {
+    toilet.classList.remove("flushing"); void toilet.getBoundingClientRect(); toilet.classList.add("flushing");
+    flushSound();
+    setTimeout(() => toilet.classList.remove("flushing"), 1600);
+  }, reduceMotion ? 0 : 1000);
+  if (reduceMotion) return;
+  $("#bowlWater").animate([
+    { transform:"scale(.1)", opacity:0 },
+    { transform:"scale(1)", opacity:1, offset:.18 },
+    { transform:"scale(1)", opacity:1, offset:.33 },
+    { transform:"scale(.15)", opacity:.7, offset:.85 },
+    { transform:"scale(.05)", opacity:0 }
+  ], { duration:3000, easing:"ease-in-out" });
+  const [cx, cy] = bowlCenter();
+  files.slice(0, 10).forEach((f, i) => {
+    const url = URL.createObjectURL(f);
+    const img = document.createElement("img");
+    img.className = "flying"; img.src = url; img.alt = "";
+    document.body.appendChild(img);
+    const x0 = (dropX ?? cx) + (Math.random()-.5)*160 - 32;
+    const y0 = (dropY ?? cy - 260) + (Math.random()-.5)*80 - 32 - (dropY ? 0 : 60);
+    const r0 = (Math.random()-.5)*40;
+    const anim = img.animate([
+      { transform:`translate(${x0}px,${y0}px) rotate(${r0}deg) scale(1)`, opacity:1 },
+      { transform:`translate(${cx-32}px,${cy-40}px) rotate(${r0+40}deg) scale(.7)`, opacity:1, offset:.4 },
+      { transform:`translate(${cx-32+36}px,${cy-32}px) rotate(${r0+300}deg) scale(.45)`, opacity:1, offset:.65 },
+      { transform:`translate(${cx-32-20}px,${cy-30}px) rotate(${r0+560}deg) scale(.25)`, opacity:.9, offset:.85 },
+      { transform:`translate(${cx-32}px,${cy-32}px) rotate(${r0+760}deg) scale(0)`, opacity:0 }
+    ], { duration: 1500 + i*60, delay: 150 + i*70, easing:"ease-in", fill:"forwards" });
+    anim.onfinish = () => { img.remove(); URL.revokeObjectURL(url); };
+  });
+}
+
+/* ============ seven-segment stamp ============ */
+const SEG = { "0":"abcdef","1":"bc","2":"abged","3":"abgcd","4":"fgbc","5":"afgcd","6":"afgedc","7":"abc","8":"abcdefg","9":"abcdfg","-":"g"," ":"" };
+function charWidth(ch, h){ return (ch==="."||ch===":") ? h*0.24 : ch===" " ? h*0.36 : ch==="1" ? h*0.2 : h*0.56; }
+function textWidth(s, h){ let w=0; for (const ch of s) w += charWidth(ch,h) + h*0.12; return w - h*0.12; }
+function hexH(ctx, cx, cy, L, th){
+  ctx.moveTo(cx-L/2, cy); ctx.lineTo(cx-L/2+th/2, cy-th/2); ctx.lineTo(cx+L/2-th/2, cy-th/2);
+  ctx.lineTo(cx+L/2, cy); ctx.lineTo(cx+L/2-th/2, cy+th/2); ctx.lineTo(cx-L/2+th/2, cy+th/2); ctx.closePath();
+}
+function hexV(ctx, cx, cy, L, th){
+  ctx.moveTo(cx, cy-L/2); ctx.lineTo(cx+th/2, cy-L/2+th/2); ctx.lineTo(cx+th/2, cy+L/2-th/2);
+  ctx.lineTo(cx, cy+L/2); ctx.lineTo(cx-th/2, cy+L/2-th/2); ctx.lineTo(cx-th/2, cy-L/2+th/2); ctx.closePath();
+}
+function segPath(ctx, s, x, y, h){
+  const th = h*0.14, gap = th*0.18;
+  for (const ch of s){
+    const w = charWidth(ch, h);
+    if (ch === "."){ ctx.rect(x + w/2 - th*0.6, y + h - th*1.2, th*1.2, th*1.2); }
+    else if (ch === ":"){ ctx.rect(x + w/2 - th*0.6, y + h*0.28, th*1.2, th*1.2); ctx.rect(x + w/2 - th*0.6, y + h*0.66, th*1.2, th*1.2); }
+    else {
+      const on = SEG[ch] || "";
+      const hl = w - th - 2*gap, vl = h/2 - th/2 - 2*gap;
+      const xl = x + th/2, xr = x + w - th/2, xm = x + w/2;
+      if (on.includes("a")) hexH(ctx, xm, y + th/2, hl, th);
+      if (on.includes("g")) hexH(ctx, xm, y + h/2, hl, th);
+      if (on.includes("d")) hexH(ctx, xm, y + h - th/2, hl, th);
+      if (on.includes("f")) hexV(ctx, xl, y + h/4 + th/4, vl, th);
+      if (on.includes("b")) hexV(ctx, xr, y + h/4 + th/4, vl, th);
+      if (on.includes("e")) hexV(ctx, xl, y + 3*h/4 - th/4, vl, th);
+      if (on.includes("c")) hexV(ctx, xr, y + 3*h/4 - th/4, vl, th);
+    }
+    x += w + h*0.12;
+  }
+}
+function drawStamp(ctx, W, H, lines){
+  const h = Math.max(14, Math.round(Math.min(W, H) * 0.036));
+  const margin = Math.round(h * 0.9), lineGap = Math.round(h * 0.42);
+  let y = H - margin - lines.length*h - (lines.length-1)*lineGap;
+  ctx.save();
+  for (const line of lines){
+    const w = textWidth(line, h);
+    const x = W - margin - w;
+    ctx.save();
+    ctx.translate(x, y); ctx.transform(1, 0, -0.07, 1, h*0.07, 0); // slight italic
+    ctx.beginPath(); segPath(ctx, line, 0, 0, h);
+    // dark outline for contrast on bright surfaces
+    ctx.lineJoin = "round"; ctx.lineWidth = h*0.07; ctx.strokeStyle = "rgba(0,0,0,.55)"; ctx.stroke();
+    // orange glow + fill
+    ctx.shadowColor = "rgba(255,110,0,.55)"; ctx.shadowBlur = h*0.25;
+    ctx.fillStyle = "#ff8c1a"; ctx.fill();
+    ctx.shadowBlur = 0; ctx.fillStyle = "#ffb347"; ctx.globalAlpha = .35; ctx.fill();
+    ctx.restore();
+    y += h + lineGap;
+  }
+  ctx.restore();
+}
+
+/* ============ metadata + processing ============ */
+const pad = n => String(n).padStart(2, "0");
+function parseExifDate(v){
+  if (!v) return null;
+  if (v instanceof Date) return isNaN(v) ? null : { Y:v.getFullYear(), M:v.getMonth()+1, D:v.getDate(), h:v.getHours(), m:v.getMinutes(), s:v.getSeconds() };
+  const m = String(v).match(/(\d{4})[:\-.](\d{2})[:\-.](\d{2})[ T](\d{2}):(\d{2}):?(\d{2})?/);
+  if (!m || m[1] === "0000") return null;
+  return { Y:+m[1], M:+m[2], D:+m[3], h:+m[4], m:+m[5], s:+(m[6]||0) };
+}
+async function readMeta(file, wantGps){
+  let date = null, gps = null;
+  try {
+    const x = await exifr.parse(file, { tiff:true, exif:true, gps:false, reviveValues:false, pick:["DateTimeOriginal","CreateDate","DateTimeDigitized","ModifyDate","DateTime"] });
+    if (x) date = parseExifDate(x.DateTimeOriginal || x.CreateDate || x.DateTimeDigitized || x.ModifyDate || x.DateTime);
+  } catch(e){}
+  if (wantGps){
+    try {
+      const g = await exifr.gps(file);
+      if (g && isFinite(g.latitude) && isFinite(g.longitude) && !(g.latitude === 0 && g.longitude === 0)) gps = g;
+    } catch(e){}
+  }
+  return { date, gps };
+}
+function toBlob(canvas, q){ return new Promise((res, rej) => canvas.toBlob(b => b ? res(b) : rej(new Error("toBlob")), "image/jpeg", q)); }
+async function blobToBin(blob){
+  const u8 = new Uint8Array(await blob.arrayBuffer()); let s = "";
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i+0x8000));
+  return s;
+}
+function binToBlob(s){
+  const u8 = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) u8[i] = s.charCodeAt(i) & 0xff;
+  return new Blob([u8], { type:"image/jpeg" });
+}
+async function keepExif(original, stamped){
+  // carry the original EXIF (date, GPS, camera) over to the new JPEG; orientation is already applied
+  try {
+    if (!/jpe?g$/i.test(original.type) && !/\.jpe?g$/i.test(original.name)) return stamped;
+    const ex = piexif.load(await blobToBin(original));
+    if (!ex || !ex["0th"]) return stamped;
+    ex["0th"][piexif.ImageIFD.Orientation] = 1;
+    delete ex.thumbnail; ex["1st"] = {};
+    return binToBlob(piexif.insert(piexif.dump(ex), await blobToBin(stamped)));
+  } catch(e){ return stamped; }
+}
+async function decode(file){
+  if (window.createImageBitmap){
+    try { return await createImageBitmap(file, { imageOrientation:"from-image" }); } catch(e){}
+  }
+  return await new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => { res(img); setTimeout(() => URL.revokeObjectURL(url), 0); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("decode")); };
+    img.src = url;
+  });
+}
+function fmtGps(v){ return (Math.round(v*1e5)/1e5).toFixed(5); }
+async function processOne(file, opts){
+  const meta = await readMeta(file, opts.gps);
+  let d = meta.date, source = "exif";
+  if (!d){
+    if (!opts.fallback) return { blob:file, source:"none", gps:false, unchanged:true };
+    const f = new Date(file.lastModified || Date.now());
+    d = { Y:f.getFullYear(), M:f.getMonth()+1, D:f.getDate(), h:f.getHours(), m:f.getMinutes(), s:f.getSeconds() };
+    source = "file";
+  }
+  const bmp = await decode(file);
+  const W = bmp.width, H = bmp.height;
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const ctx = c.getContext("2d");
+  ctx.drawImage(bmp, 0, 0, W, H);
+  if (bmp.close) bmp.close();
+  const lines = [];
+  if (opts.gps && meta.gps) lines.push(`${fmtGps(meta.gps.latitude)} ${fmtGps(meta.gps.longitude)}`);
+  lines.push(`${pad(d.D)}.${pad(d.M)}.${d.Y}`, `${pad(d.h)}:${pad(d.m)}:${pad(d.s)}`);
+  drawStamp(ctx, W, H, lines);
+  let blob = await toBlob(c, 0.92);
+  c.width = c.height = 0;
+  blob = await keepExif(file, blob);
+  return { blob, source, gps: !!meta.gps };
+}
+function isImage(f){ return /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name); }
+function uniqueName(name, used, forceJpg){
+  let base = name.replace(/\.[^.]+$/, ""), ext = forceJpg ? ".jpg" : (name.match(/\.[^.]+$/)||[".jpg"])[0];
+  let n = base + ext, i = 2;
+  while (used.has(n.toLowerCase())) n = `${base}_${i++}${ext}`;
+  used.add(n.toLowerCase()); return n;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let busy = false, lastZip = null;
+
+async function run(fileList, dropX, dropY){
+  if (busy){ toast(t("busy")); return; }
+  const files = Array.from(fileList).filter(isImage);
+  if (!files.length){ toast(t("noImages")); return; }
+  busy = true; lastZip = null;
+  $("#pickBtn").disabled = true;
+  $("#againBtn").hidden = true;
+  $("#dock").classList.remove("ready");
+  $("#zipIcon").setAttribute("opacity", 0);
+  lastReport = null; $("#report").classList.remove("show");
+  arrived = 0; totalJob = files.length; $("#dockBar").style.width = "0%";
+  const opts = { gps: $("#optGps").checked, fallback: $("#optFallback").checked };
+  flushThumbs(files, dropX, dropY);
+  setFlow(true);
+  const flushDone = sleep(reduceMotion ? 0 : 1500);
+  const outputs = [], used = new Set(), packets = [];
+  const rep = { ok:0, fallback:[], nodate:[], nogps:[], fail:[] };
+  for (let i = 0; i < files.length; i++){
+    setDock("dockProc", { n:i+1, total:files.length });
+    const f = files[i];
+    try {
+      const r = await processOne(f, opts);
+      outputs.push({ name: uniqueName(f.name, used, !r.unchanged), blob: r.blob });
+      if (r.unchanged) rep.nodate.push(f.name);
+      else {
+        rep.ok++;
+        if (r.source === "file") rep.fallback.push(f.name);
+        if (opts.gps && !r.gps) rep.nogps.push(f.name);
+      }
+    } catch(e){ rep.fail.push(f.name); }
+    await flushDone;
+    packets.push(launchPacket());
+    await sleep(0);
+  }
+  let result = null;
+  if (outputs.length === 1) result = outputs[0];           // one photo — give it as is, no archive
+  else if (outputs.length > 1){
+    setDock("dockZip");
+    const zip = new JSZip(); outputs.forEach(o => zip.file(o.name, o.blob));
+    const now = new Date();
+    const name = `${t("zipName")}_${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}.zip`;
+    result = { name, blob: await zip.generateAsync({ type:"blob", compression:"STORE" }) };
+  }
+  await Promise.all(packets);
+  setFlow(false);
+  lastZip = result;
+  if (result){ download(); setDock("dockDone", { file: result.name }); }
+  else setDock("dockIdle");
+  $("#dock").classList.add("ready");
+  const zi = $("#zipIcon"); zi.setAttribute("opacity", 1); zi.classList.remove("zippop"); void zi.getBBox(); zi.classList.add("zippop");
+  $("#againBtn").hidden = !result;
+  $("#againBtn").dataset.i18n = outputs.length === 1 ? "againOne" : "again";
+  $("#againBtn").textContent = t($("#againBtn").dataset.i18n);
+  $("#pickBtn").disabled = false;
+  if (window.innerWidth < 720) layoutPipes();
+  lastReport = rep; renderReport(rep);
+  busy = false;
+}
+function download(){
+  if (!lastZip) return;
+  const url = URL.createObjectURL(lastZip.blob);
+  const a = document.createElement("a"); a.href = url; a.download = lastZip.name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+function renderReport(r){
+  const box = $("#report"); box.innerHTML = "";
+  const h = document.createElement("h3"); h.textContent = t("repTitle"); box.appendChild(h);
+  const ul = document.createElement("ul"); box.appendChild(ul);
+  const li = (txt, warn, names) => {
+    const x = document.createElement("li"); x.textContent = txt; if (warn) x.className = "w"; ul.appendChild(x);
+    if (names && names.length){
+      const det = document.createElement("details"), sum = document.createElement("summary"), div = document.createElement("div");
+      sum.textContent = t("repFiles"); div.textContent = names.join(", ");
+      det.append(sum, div); x.appendChild(det);
+    }
+  };
+  li(t("repOk", { n:r.ok }));
+  if (r.fallback.length) li(t("repFallback", { n:r.fallback.length }), true, r.fallback);
+  if (r.nodate.length) li(t("repNoDate", { n:r.nodate.length }), true, r.nodate);
+  if (r.nogps.length) li(t("repNoGps", { n:r.nogps.length }), true, r.nogps);
+  if (r.fail.length) li(t("repFail", { n:r.fail.length }), true, r.fail);
+  if (r.nogps.length && /Android/i.test(navigator.userAgent)){
+    const p = document.createElement("p"); p.style.cssText = "margin:0;font-size:13px;color:var(--muted)";
+    p.textContent = "ℹ️ " + t("repGpsHint"); box.appendChild(p);
+  }
+  box.classList.add("show");
+}
+let toastTimer;
+function toast(msg){
+  const x = $("#toast"); x.textContent = msg; x.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => x.classList.remove("show"), 2600);
+}
+
+/* ============ wiring ============ */
+const input = $("#fileInput");
+const openPicker = () => { if (!busy) input.click(); else toast(t("busy")); };
+$("#pickBtn").addEventListener("click", openPicker);
+$("#toilet").addEventListener("click", openPicker);
+$("#toilet").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); openPicker(); } });
+input.addEventListener("change", () => { const fs = input.files; if (fs && fs.length) run(fs); input.value = ""; });
+$("#againBtn").addEventListener("click", download);
+document.querySelectorAll("[data-lang]").forEach(b => b.addEventListener("click", () => { lang = b.dataset.lang; store.set("lang", lang); applyLang(); }));
+const soundBtn = $("#soundBtn");
+const paintSound = () => { soundBtn.textContent = soundOn ? "🔊" : "🔇"; soundBtn.setAttribute("aria-pressed", soundOn); };
+soundBtn.addEventListener("click", () => { soundOn = !soundOn; store.set("sound", soundOn ? "on" : "off"); paintSound(); });
+
+let dragDepth = 0;
+window.addEventListener("dragenter", e => { e.preventDefault(); dragDepth++; document.body.classList.add("dragover"); $("#dropTitle").textContent = t("dropHover"); });
+window.addEventListener("dragleave", e => { dragDepth = Math.max(0, dragDepth-1); if (!dragDepth){ document.body.classList.remove("dragover"); $("#dropTitle").textContent = t("drop"); } });
+window.addEventListener("dragover", e => { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = "copy"; });
+window.addEventListener("drop", e => {
+  e.preventDefault(); dragDepth = 0; document.body.classList.remove("dragover"); $("#dropTitle").textContent = t("drop");
+  if (e.dataTransfer && e.dataTransfer.files.length) run(e.dataTransfer.files, e.clientX, e.clientY);
+});
+
+let rz; const relayout = () => { clearTimeout(rz); rz = setTimeout(layoutPipes, 80); };
+window.addEventListener("resize", relayout);
+if (window.ResizeObserver){ const ro = new ResizeObserver(relayout); [".app", "#report", "#dock", "main"].forEach(s => ro.observe($(s))); }
+paintSound();
+applyLang();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(layoutPipes);
+window.addEventListener("load", layoutPipes);
+layoutPipes();
+</script>
+</body>
+</html>
